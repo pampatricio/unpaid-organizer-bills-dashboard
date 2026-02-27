@@ -22,7 +22,9 @@
   .aging-section { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 24px; }
   .aging-section h3 { font-size: 16px; color: #1a1a2e; margin-bottom: 16px; }
   .aging-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
-  .aging-card { padding: 14px; border-radius: 10px; text-align: center; }
+  .aging-card { padding: 14px; border-radius: 10px; text-align: center; cursor: pointer; transition: transform 0.15s, box-shadow 0.15s; }
+  .aging-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+  .aging-card.active { outline: 3px solid #1a1a2e; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
   .aging-card .bucket { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.3px; margin-bottom: 6px; }
   .aging-card .amt { font-size: 18px; font-weight: 700; }
   .aging-card .cnt { font-size: 12px; margin-top: 3px; opacity: 0.8; }
@@ -100,32 +102,32 @@
 <div class="aging-section">
   <h3>Pending Approval — Aging Summary</h3>
   <div class="aging-grid">
-    <div class="aging-card aging-not-due">
+    <div class="aging-card aging-not-due" data-bucket="Not Yet Due" onclick="filterByAging(this)">
       <div class="bucket">Not Yet Due</div>
       <div class="amt">$101,884</div>
       <div class="cnt">369 bills</div>
     </div>
-    <div class="aging-card aging-0-30">
+    <div class="aging-card aging-0-30" data-bucket="0-30 days" onclick="filterByAging(this)">
       <div class="bucket">0-30 days</div>
       <div class="amt">$6,137</div>
       <div class="cnt">24 bills</div>
     </div>
-    <div class="aging-card aging-31-60">
+    <div class="aging-card aging-31-60" data-bucket="31-60 days" onclick="filterByAging(this)">
       <div class="bucket">31-60 days</div>
       <div class="amt">$36,275</div>
       <div class="cnt">4 bills</div>
     </div>
-    <div class="aging-card aging-61-90">
+    <div class="aging-card aging-61-90" data-bucket="61-90 days" onclick="filterByAging(this)">
       <div class="bucket">61-90 days</div>
       <div class="amt">$9,660</div>
       <div class="cnt">17 bills</div>
     </div>
-    <div class="aging-card aging-91-180">
+    <div class="aging-card aging-91-180" data-bucket="91-180 days" onclick="filterByAging(this)">
       <div class="bucket">91-180 days</div>
       <div class="amt">$67,975</div>
       <div class="cnt">456 bills</div>
     </div>
-    <div class="aging-card aging-181-365">
+    <div class="aging-card aging-181-365" data-bucket="181-365 days" onclick="filterByAging(this)">
       <div class="bucket">181-365 days</div>
       <div class="amt">$526</div>
       <div class="cnt">3 bills</div>
@@ -173,6 +175,23 @@ let sortCol = 'balance';
 let sortDir = -1;
 let page = 1;
 let perPage = 50;
+let agingFilter = '';
+
+function filterByAging(el) {
+  const bucket = el.dataset.bucket;
+  if (agingFilter === bucket) {
+    agingFilter = '';
+    el.classList.remove('active');
+  } else {
+    agingFilter = bucket;
+    document.querySelectorAll('.aging-card').forEach(c => c.classList.remove('active'));
+    el.classList.add('active');
+  }
+  document.getElementById('payoutFilter').value = agingFilter ? 'pending_approval' : '';
+  page = 1;
+  render();
+  document.getElementById('billsBody').scrollIntoView({behavior: 'smooth', block: 'start'});
+}
 
 function fmt(n) { return '$' + Number(n).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}); }
 function statusLabel(s) { return {'pending_approval':'Pending Approval','approved':'Approved','not_found':'Not Found'}[s] || s || '-'; }
@@ -192,6 +211,7 @@ function render() {
   filtered = allBills.filter(b => {
     if (search && !(b.doc||'').toLowerCase().includes(search) && !(b.vendor||'').toLowerCase().includes(search) && !(b.organizer||'').toLowerCase().includes(search)) return false;
     if (payoutF && b.payout_status !== payoutF) return false;
+    if (agingFilter && (b.age_bucket !== agingFilter || b.payout_status !== 'pending_approval')) return false;
     return true;
   });
   filtered.sort((a, b) => {
@@ -244,7 +264,7 @@ function downloadCSV() {
   const a = document.createElement('a'); a.href=url; a.download='unpaid_organizer_bills.csv'; a.click(); URL.revokeObjectURL(url);
 }
 document.getElementById('search').addEventListener('input', () => { page=1; render(); });
-document.getElementById('payoutFilter').addEventListener('change', () => { page=1; render(); });
+document.getElementById('payoutFilter').addEventListener('change', () => { agingFilter=''; document.querySelectorAll('.aging-card').forEach(c => c.classList.remove('active')); page=1; render(); });
 render();
 </script>
 </body>
